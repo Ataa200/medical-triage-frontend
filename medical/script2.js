@@ -2,8 +2,7 @@
    صفحة تسجيل الدخول وإدخال الأعراض وعرض التقييم والانتقال للحجز.
 */
 
-const API_BASE_URL =
-    const API_BASE_URL = 'https://medical-triage-backend-v0sy.onrender.com';
+const API_BASE_URL = 'https://medical-triage-backend-v0sy.onrender.com';
 const ANALYZE_URL = `${API_BASE_URL}/api/analyze`;
 const BOOKING_PAGE_URL = 'booking.html';
 
