@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>اختبار ربط MARBERTv2</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 700px;
+      margin: 50px auto;
+      padding: 20px;
+      line-height: 1.8;
+    }
+
+    textarea {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 140px;
+      padding: 12px;
+      font-size: 16px;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 10px 22px;
+      cursor: pointer;
+    }
+
+    #result {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f3f5f7;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>اختبار تصنيف العيادة باستخدام MARBERTv2</h1>
+
+  <p>
+    نموذج تجريبي لمشروع تخرج.
+    لا يقدم تشخيصًا أو تقييمًا لحالة الطوارئ.
+  </p>
+
+  <form id="predictionForm">
+    <label for="question">اكتبي السؤال:</label>
+
+    <textarea
+      id="question"
+      maxlength="10000"
+      required
+    ></textarea>
+
+    <button id="submitButton" type="submit">
+      اقتراح العيادة
+    </button>
+  </form>
+
+  <div id="result" role="status" aria-live="polite"></div>
+
+  <script>
+    const form = document.getElementById("predictionForm");
+    const button = document.getElementById("submitButton");
+    const resultBox = document.getElementById("result");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const question =
+        document.getElementById("question").value.trim();
+
+      if (!question) {
+        resultBox.textContent = "يرجى كتابة السؤال.";
+        return;
+      }
+
+      button.disabled = true;
+      resultBox.textContent = "جارٍ تشغيل النموذج...";
+
+      try {
+        const response = await fetch("api/predict.php", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ question })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          const detail = data.error || data.detail;
+
+          throw new Error(
+            typeof detail === "string"
+              ? detail
+              : JSON.stringify(detail || "فشل الطلب.")
+          );
+        }
+
+        resultBox.textContent =
+          "النموذج: " + data.model + "\n" +
+          "العيادة المقترحة: " + data.clinic_suggestion + "\n\n" +
+          data.message;
+
+      } catch (error) {
+        resultBox.textContent = "خطأ: " + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

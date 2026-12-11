@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>منصة الرعاية الطبية — تسجيل الدخول وتحليل الأعراض</title>
+
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css"
+    >
+
+    <link rel="stylesheet" href="style2.css">
+
+    <style>
+        .triage-alert {
+            padding: 12px 16px;
+            border-radius: 10px;
+            margin-top: 12px;
+            margin-bottom: 14px;
+            font-weight: 600;
+        }
+
+        .triage-alert.is-emergency {
+            background-color: #fde8e8;
+            border: 1px solid #e02424;
+            color: #9b1c1c;
+        }
+
+        .triage-alert.is-urgent {
+            background-color: #fef3c7;
+            border: 1px solid #d97706;
+            color: #92400e;
+        }
+    </style>
+
+    <script src="script2.js" defer></script>
+</head>
+
+<body>
+    <main class="container main-container">
+
+        <!-- تسجيل الخروج -->
+        <div
+            id="logoutBtnContainer"
+            class="d-none text-start mb-3"
+        >
+            <button
+                type="button"
+                class="btn btn-outline-danger btn-sm rounded-pill px-3"
+                onclick="logoutPatient()"
+            >
+                <i
+                    class="bi bi-box-arrow-right me-1"
+                    aria-hidden="true"
+                ></i>
+
+                تسجيل الخروج
+            </button>
+        </div>
+
+        <h1 class="brand-title">
+            منصة الرعاية الطبية
+        </h1>
+
+        <noscript>
+            <div class="alert alert-danger">
+                يلزم تفعيل JavaScript لتسجيل الدخول
+                وتحليل الأعراض ومتابعة الحجز.
+            </div>
+        </noscript>
+
+        <!-- تسجيل الدخول -->
+        <section
+            id="authSection"
+            class="custom-card auth-card mx-auto"
+            aria-labelledby="loginHeading"
+        >
+            <h2
+                id="loginHeading"
+                class="h4 text-center mb-4"
+            >
+                تسجيل الدخول
+            </h2>
+
+            <div
+                class="role-tabs"
+                role="group"
+                aria-label="اختيار نوع الحساب"
+            >
+                <button
+                    type="button"
+                    id="btn-role-patient"
+                    class="btn btn-primary role-tab-btn"
+                    aria-pressed="true"
+                    onclick="selectRole('patient')"
+                >
+                    مريض
+                </button>
+
+                <button
+                    type="button"
+                    id="btn-role-doctor"
+                    class="btn btn-outline-primary role-tab-btn"
+                    aria-pressed="false"
+                    onclick="selectRole('doctor')"
+                >
+                    طبيب
+                </button>
+
+                <button
+                    type="button"
+                    id="btn-role-admin"
+                    class="btn btn-outline-primary role-tab-btn"
+                    aria-pressed="false"
+                    onclick="selectRole('admin')"
+                >
+                    مدير النظام
+                </button>
+            </div>
+
+            <form
+                id="loginForm"
+                onsubmit="handleLogin(event)"
+            >
+                <div class="mb-3">
+                    <label
+                        for="loginEmail"
+                        class="form-label"
+                    >
+                        اسم المستخدم أو البريد الإلكتروني
+                    </label>
+
+                    <input
+                        type="text"
+                        id="loginEmail"
+                        name="username"
+                        class="form-control"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="mb-3">
+                    <label
+                        for="loginPassword"
+                        class="form-label"
+                    >
+                        كلمة المرور
+                    </label>
+
+                    <input
+                        type="password"
+                        id="loginPassword"
+                        name="password"
+                        class="form-control"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    id="loginButton"
+                    class="btn btn-primary w-100 fw-bold mb-3"
+                >
+                    تسجيل الدخول
+                </button>
+
+                <p
+                    id="loginStatus"
+                    class="small mb-0"
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                ></p>
+            </form>
+
+            <div class="text-center mt-3">
+                <span class="text-muted small">
+                    ليس لديك حساب؟
+                </span>
+
+                <a
+                    href="register.html"
+                    class="text-decoration-none fw-bold"
+                >
+                    إنشاء حساب جديد
+                </a>
+            </div>
+        </section>
+
+        <!-- صفحة المريض: الأعراض والتحليل فقط -->
+        <section
+            id="patientSection"
+            class="custom-card d-none"
+            aria-labelledby="patientHeading"
+        >
+            <header class="patient-heading mb-4">
+                <h2
+                    id="patientHeading"
+                    class="h4 fw-bold mb-2"
+                >
+                    وصف الأعراض والحالة الصحية
+                </h2>
+
+                <p class="text-muted mb-0">
+                    مرحبًا
+                    <span id="patientName">بك</span>.
+                    اكتب الأعراض أو استخدم الإدخال الصوتي،
+                    ثم اضغط على «تحليل الأعراض».
+                </p>
+            </header>
+
+            <div class="alert alert-warning prototype-notice">
+                <h3 class="h6 fw-bold">
+                    تنبيه: نموذج تجريبي
+                </h3>
+
+                <p class="mb-0">
+                    يقترح النظام عيادة ضمن نطاق المشروع.
+                    النتيجة ليست تشخيصًا أو فرزًا طبيًا معتمدًا،
+                    ولا تثبت أن الحالة آمنة أو أن انتظار الموعد مناسب.
+                    عند وجود حالة طارئة، لا تنتظر نتيجة الموقع أو الحجز.
+                </p>
+            </div>
+
+            <!-- إدخال الأعراض -->
+            <form
+                id="assessmentForm"
+                onsubmit="analyzeSymptoms(event)"
+                aria-busy="false"
+            >
+                <div id="step-symptoms">
+
+                    <label
+                        for="symptomsInput"
+                        class="form-label fw-bold"
+                    >
+                        السؤال أو وصف الأعراض
+                    </label>
+
+                    <textarea
+                        id="symptomsInput"
+                        name="symptoms"
+                        class="form-control mb-2"
+                        rows="6"
+                        maxlength="2000"
+                        placeholder="اكتب الأعراض، ومتى بدأت، وما المعلومات التي تعرفها عنها..."
+                        aria-describedby="symptomsHelp voiceStatus"
+                        required
+                    ></textarea>
+
+                    <p
+                        id="symptomsHelp"
+                        class="small text-muted mb-3"
+                    >
+                        اذكر إن كان الوصف يخصك أو يخص شخصًا آخر.
+                        راجع النص قبل الإرسال، ولا تكتب معلومات
+                        لا تعرفها على أنها مؤكدة.
+                    </p>
+
+                    <button
+                        type="button"
+                        id="micBtn"
+                        class="btn btn-danger w-100 mb-2 py-2 fw-bold"
+                        onclick="toggleVoiceRecognition()"
+                        aria-controls="symptomsInput"
+                        aria-pressed="false"
+                    >
+                        <i
+                            class="bi bi-mic-fill me-2"
+                            aria-hidden="true"
+                        ></i>
+
+                        <span id="micText">
+                            اضغط للتحدث
+                        </span>
+                    </button>
+
+                    <p
+                        id="voiceStatus"
+                        class="small text-muted"
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                    ></p>
+
+                    <div class="assessment-actions mt-4">
+                        <button
+                            type="submit"
+                            id="analyzeButton"
+                            class="btn btn-primary"
+                        >
+                            تحليل الأعراض واقتراح العيادة
+                        </button>
+
+                        <button
+                            type="button"
+                            id="resetAssessmentButton"
+                            class="btn btn-outline-secondary"
+                            onclick="resetAssessment()"
+                        >
+                            مسح النص والنتيجة
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- حالة الطلب -->
+            <p
+                id="assessmentStatus"
+                class="mt-3 mb-0"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+            ></p>
+
+            <!-- تحذير الفرز عند وجود حالة طارئة أو عاجلة -->
+            <div
+                id="triageAlertBox"
+                class="triage-alert"
+                style="display: none;"
+                role="alert"
+            >
+                <strong id="triageAlertTitle"></strong>
+                <p id="triageAlertMessage" class="mb-0 mt-1"></p>
+            </div>
+
+            <!-- نتيجة التحليل -->
+            <section
+                id="assessmentResult"
+                class="assessment-result d-none mt-4"
+                aria-labelledby="assessmentResultHeading"
+                tabindex="-1"
+            >
+                <div class="result-heading">
+                    <h3
+                        id="assessmentResultHeading"
+                        class="h5 fw-bold mb-0"
+                    >
+                        نتيجة التحليل التجريبي
+                    </h3>
+
+                    <span
+                        id="triageLevelBadge"
+                        class="triage-badge"
+                    ></span>
+                </div>
+
+                <!-- بيان الفرز أو حدود المعلومات المتاحة -->
+                <p
+                    id="triageMessage"
+                    class="mt-3 mb-3"
+                ></p>
+
+                <div
+                    id="triageReasonsSection"
+                    class="d-none mb-3"
+                >
+                    <h4 class="h6 fw-bold">
+                        ملاحظات التقييم
+                    </h4>
+
+                    <ul
+                        id="triageReasons"
+                        class="mb-0"
+                    ></ul>
+                </div>
+
+                <!-- اقتراح النموذج -->
+                <div class="clinic-result">
+                    <span class="d-block text-muted small mb-1">
+                        العيادة المقترحة من
+                        <span id="resultModel">MARBERTv2</span>
+                    </span>
+
+                    <p
+                        id="detectedSpecialty"
+                        class="h5 fw-bold mb-0"
+                    ></p>
+                </div>
+
+                <p class="small text-muted mt-3 mb-0">
+                    اقتراح التخصص لا يحدد وحده درجة الاستعجال،
+                    ولا يُعد تشخيصًا.
+                    إذا لم تكفِ المعلومات للفرز،
+                    ستوضح النتيجة ذلك دون اعتبار الحالة روتينية.
+                </p>
+
+                <!-- بيان حفظ التقييم وربطه بالحجز -->
+                <p
+                    id="assessmentSaveStatus"
+                    class="small mt-3 mb-0"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+                <!-- يفعله JavaScript بعد التحقق من متطلبات الانتقال -->
+                <div class="mt-4">
+                    <button
+                        type="button"
+                        id="goToBookingButton"
+                        class="btn btn-primary w-100"
+                        aria-describedby="bookingTransitionHelp"
+                        disabled
+                    >
+                        الانتقال إلى الحجز
+                    </button>
+
+                    <p
+                        id="bookingTransitionHelp"
+                        class="small text-muted mt-2 mb-0"
+                    >
+                        الانتقال يفتح صفحة اختيار الطبيب والموعد،
+                        ولا ينشئ حجزًا تلقائيًا.
+                        يلزم تأكيد الموعد في صفحة الحجز.
+                    </p>
+                </div>
+            </section>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,302 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم الطبيب - منصة الرعاية الطبية</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="style2.css">
+</head>
+<body class="bg-light">
+
+    <div class="container py-5">
+        <!-- شريط علوي -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3 id="doctorTitle" class="fw-bold text-purple">واجهة الطبيب</h3>
+            <button class="btn btn-outline-danger btn-sm rounded-pill px-3 shadow-sm" onclick="logoutDoctor()">
+                <i class="bi bi-box-arrow-right me-1"></i> تسجيل الخروج
+            </button>
+        </div>
+
+        <!-- جدول المواعيد والمرضى -->
+        <div id="appointmentsSection" class="card shadow-sm border-0 p-4 mb-4" style="border-radius: 16px;">
+            <h5 class="fw-bold mb-3"><i class="bi bi-calendar-check me-2"></i> قائمة المواعيد والمرضى</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-end">
+                    <thead class="table-light">
+                        <tr>
+                            <th>رقم الموعد</th>
+                            <th>اسم المريض</th>
+                            <th>الأعراض</th>
+                            <th>الاستعجال</th>
+                            <th>التوقيت</th>
+                            <th>الحالة</th>
+                            <th>الإجراء (السجل الطبي)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="doctorAppointmentsTable">
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">جاري تحميل المواعيد...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- قسم عرض السجل الطبي الخاص بالمريض المختار -->
+        <div id="patientRecordSection" class="card shadow-sm border-0 p-4 d-none" style="border-radius: 16px;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-primary m-0">
+                    <i class="bi bi-file-medical me-2"></i> السجل الطبي للمريض: <span id="selectedPatientName"></span>
+                </h5>
+                <button class="btn btn-outline-secondary btn-sm" onclick="backToAppointments()">
+                    <i class="bi bi-arrow-right me-1"></i> العودة لقائمة المواعيد
+                </button>
+            </div>
+            <div id="patientRecordContainer">
+                <!-- سيتم تعبئة تفاصيل السجل الطبي هنا ديناميكياً -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'https://medical-triage-backend-v0sy.onrender.com';
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getDoctorToken() {
+            return (
+                localStorage.getItem('token') ||
+                localStorage.getItem('userToken') ||
+                ''
+            ).trim();
+        }
+
+        window.onload = function() {
+            loadDoctorAppointments();
+
+            // معالجة اسم الطبيب لمنع تكرار كلمة "د." وإخفاء القوسين عند غياب التخصص/العيادة
+            let docName = (localStorage.getItem('userName') || 'الطبيب').trim();
+            docName = docName.replace(/^د\.\s*/, '').replace(/^دكتور\s*/, '').trim();
+
+            const docClinic = (localStorage.getItem('userClinic') || '').trim();
+            const titleEl = document.getElementById('doctorTitle');
+
+            titleEl.innerText = docClinic
+                ? `واجهة الطبيب: د. ${docName} (${docClinic})`
+                : `واجهة الطبيب: د. ${docName}`;
+        };
+
+        async function loadDoctorAppointments() {
+            const token = getDoctorToken();
+            const tbody = document.getElementById('doctorAppointmentsTable');
+
+            if (!token) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">يرجى تسجيل الدخول أولاً كطبيب.</td></tr>`;
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/doctor/appointments`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">${escapeHtml(data.error || 'فشل تحميل المواعيد')}</td></tr>`;
+                    return;
+                }
+
+                const appointments = data.appointments || [];
+                if (appointments.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">لا توجد مواعيد حالياً.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                appointments.forEach(appt => {
+                    const pName = appt.patient_name || `مريض #${appt.patient_id}`;
+                    const triageBadge = appt.triage_level
+                        ? `<span class="badge bg-warning text-dark">${escapeHtml(appt.triage_level)}</span>`
+                        : '<span class="text-muted small">—</span>';
+
+                    const safeNameArg = JSON.stringify(String(pName));
+
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${escapeHtml(appt.appointment_id)}</td>
+                            <td class="fw-bold">${escapeHtml(pName)}</td>
+                            <td>${escapeHtml(appt.symptom_text || 'لا توجد أعراض مسجلة')}</td>
+                            <td>${triageBadge}</td>
+                            <td>${escapeHtml(appt.appointment_date || '')} (${escapeHtml(appt.time || appt.start_time || '')})</td>
+                            <td><span class="badge bg-info text-dark">${escapeHtml(appt.status || '')}</span></td>
+                            <td>
+                                <button class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm" onclick='viewPatientRecord(${Number(appt.patient_id)}, ${safeNameArg})'>
+                                    <i class="bi bi-folder2-open me-1"></i> عرض السجل الطبي
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            } catch (err) {
+                console.error('Error loading appointments:', err);
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">تعذر الاتصال بالخادم (Flask). تأكد من تشغيله.</td></tr>`;
+            }
+        }
+
+        async function viewPatientRecord(patientId, patientName) {
+            const token = getDoctorToken();
+            document.getElementById('selectedPatientName').innerText = patientName;
+
+            document.getElementById('appointmentsSection').classList.add('d-none');
+            document.getElementById('patientRecordSection').classList.remove('d-none');
+
+            const container = document.getElementById('patientRecordContainer');
+            container.innerHTML = '<p class="text-muted text-center py-4">جاري جلب السجل الطبي والأمراض المزمنة والحساسية وتاريخ الزيارات...</p>';
+
+            const headers = {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            };
+
+            try {
+                const [profileRes, recordRes] = await Promise.allSettled([
+                    fetch(`${API_BASE_URL}/api/doctor/patient-profile/${encodeURIComponent(patientId)}`, { method: 'GET', headers }),
+                    fetch(`${API_BASE_URL}/api/doctor/patient-record/${encodeURIComponent(patientId)}`, { method: 'GET', headers })
+                ]);
+
+                let profileData = null;
+                let profileError = '';
+                if (profileRes.status === 'fulfilled') {
+                    const pJson = await profileRes.value.json();
+                    if (profileRes.value.ok) {
+                        profileData = pJson;
+                    } else {
+                        profileError = pJson.error || pJson.message || 'تعذر جلب ملف المريض.';
+                    }
+                }
+
+                let historyRows = [];
+                if (recordRes.status === 'fulfilled' && recordRes.value.ok) {
+                    const rJson = await recordRes.value.json();
+                    if (Array.isArray(rJson.medical_history)) {
+                        historyRows = rJson.medical_history;
+                    }
+                }
+
+                if (!historyRows.length && profileData && Array.isArray(profileData.recent_symptoms)) {
+                    historyRows = profileData.recent_symptoms.map(s => ({
+                        appointment_id: s.appointment_id,
+                        appointment_date: s.appointment_date,
+                        specialty_name: profileData.specialty_name || '—',
+                        symptoms: s.symptom_text || 'لا توجد ملاحظات',
+                        triage_level: s.triage_level || '—',
+                        status: s.status || ''
+                    }));
+                }
+
+                const chronicText = profileData
+                    ? (String(profileData.chronic_diseases || '').trim() || 'لا توجد أمراض مزمنة مسجلة')
+                    : (profileError || 'لا توجد أمراض مزمنة مسجلة');
+
+                const allergiesText = profileData
+                    ? (String(profileData.allergies || '').trim() || 'لا توجد حساسية مسجلة')
+                    : (profileError || 'لا توجد حساسية مسجلة');
+
+                const latestSymptom = (profileData && Array.isArray(profileData.recent_symptoms) && profileData.recent_symptoms[0]) || null;
+
+                let html = `
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="p-3 rounded border bg-light h-100">
+                                <div class="fw-bold small text-danger mb-1">
+                                    <i class="bi bi-heart-pulse me-1"></i>الأمراض المزمنة
+                                </div>
+                                <div class="small text-dark">${escapeHtml(chronicText)}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded border bg-light h-100">
+                                <div class="fw-bold small text-warning-emphasis mb-1">
+                                    <i class="bi bi-exclamation-triangle me-1"></i>الحساسية (أدوية / أطعمة / أخرى)
+                                </div>
+                                <div class="small text-dark">${escapeHtml(allergiesText)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                if (latestSymptom) {
+                    html += `
+                        <div class="alert alert-info py-2 px-3 small mb-4">
+                            <strong>أحدث الأعراض المسجلة:</strong> ${escapeHtml(latestSymptom.symptom_text || '—')}
+                            <span class="ms-3"><strong>درجة الاستعجال:</strong> ${escapeHtml(latestSymptom.triage_level || '—')}</span>
+                        </div>
+                    `;
+                }
+
+                if (historyRows.length > 0) {
+                    html += `
+                        <div class="table-responsive">
+                            <table class="table table-striped text-end align-middle">
+                                <thead class="table-secondary">
+                                    <tr>
+                                        <th>رقم الموعد</th>
+                                        <th>التاريخ</th>
+                                        <th>التخصص</th>
+                                        <th>الأعراض المسجلة</th>
+                                        <th>الاستعجال</th>
+                                        <th>حالة الموعد</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    historyRows.forEach(record => {
+                        html += `
+                            <tr>
+                                <td>${escapeHtml(record.appointment_id)}</td>
+                                <td>${escapeHtml(record.appointment_date || '')}</td>
+                                <td>${escapeHtml(record.specialty_name || '—')}</td>
+                                <td>${escapeHtml(record.symptoms || record.symptom_text || 'لا توجد ملاحظات')}</td>
+                                <td>${escapeHtml(record.triage_level || '—')}</td>
+                                <td><span class="badge bg-success">${escapeHtml(record.status || '')}</span></td>
+                            </tr>
+                        `;
+                    });
+                    html += `</tbody></table></div>`;
+                } else {
+                    html += `<div class="alert alert-warning text-center mb-0">لا يوجد سجل تاريخي سابق أو زيارات مسجلة لهذا المريض.</div>`;
+                }
+
+                container.innerHTML = html;
+            } catch (error) {
+                console.error('Error fetching patient record:', error);
+                container.innerHTML = `<div class="alert alert-danger text-center">حدث خطأ أثناء جلب السجل الطبي من الخادم.</div>`;
+            }
+        }
+
+        function backToAppointments() {
+            document.getElementById('patientRecordSection').classList.add('d-none');
+            document.getElementById('appointmentsSection').classList.remove('d-none');
+        }
+
+        function logoutDoctor() {
+            localStorage.clear();
+            window.location.href = 'index2.html';
+        }
+    </script>
+</body>
+</html>

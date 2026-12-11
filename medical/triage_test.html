@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>اختبار الترياج وMARBERTv2</title>
+
+  <style>
+    body {
+      max-width: 850px;
+      margin: 30px auto;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      line-height: 1.8;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      box-sizing: border-box;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 15px;
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+    }
+
+    select {
+      min-width: 140px;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 10px 25px;
+    }
+
+    #result {
+      white-space: pre-wrap;
+      background: #f3f5f7;
+      padding: 15px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>الترياج التجريبي وتصنيف العيادة</h1>
+
+  <p>
+    نموذج أولي لمشروع تخرج، وليس تشخيصًا أو فرزًا طبيًا معتمدًا.
+    لا يُنشئ حجوزات تلقائية، ولا تستبعد نتائجه وجود حالة طارئة.
+  </p>
+
+  <form id="assessmentForm">
+    <label for="question">السؤال أو وصف الأعراض:</label>
+    <textarea id="question" maxlength="10000" required></textarea>
+
+    <h2>أسئلة الفرز</h2>
+    <div id="triageQuestions"></div>
+
+    <button type="submit" id="submitButton">
+      إرسال للتقييم التجريبي
+    </button>
+  </form>
+
+  <div id="result" role="status" aria-live="polite"></div>
+
+  <script>
+    const fields = [
+      ["severe_breathing_difficulty_now", "صعوبة تنفس شديدة الآن"],
+      ["unresponsive_now", "عدم الاستجابة الآن"],
+      ["heavy_bleeding_now", "نزيف شديد الآن"],
+      ["ongoing_convulsion_now", "تشنج مستمر الآن"],
+      ["suspected_stroke_now", "اشتباه سكتة دماغية الآن"],
+      ["severe_chest_pain_now", "ألم صدر شديد الآن"],
+      ["severe_allergic_reaction_now", "تفاعل تحسسي شديد الآن"],
+
+      ["high_fever", "حمى عالية"],
+      ["persistent_vomiting", "قيء مستمر"],
+      ["severe_pain", "ألم شديد"],
+      ["sudden_weakness", "ضعف مفاجئ"],
+      ["symptoms_worsening_rapidly", "تفاقم سريع للأعراض"],
+      ["severe_abdominal_pain", "ألم بطن شديد"],
+      ["signs_of_dehydration", "علامات جفاف"],
+
+      ["infant_or_elderly", "رضيع أو مسن"],
+      ["pregnant_or_postpartum", "حامل أو بعد الولادة"],
+      [
+        "chronic_condition_or_immunosuppressed",
+        "مرض مزمن أو ضعف مناعة"
+      ]
+    ];
+
+    const container = document.getElementById("triageQuestions");
+
+    for (const [key, label] of fields) {
+      const row = document.createElement("div");
+      row.className = "row";
+
+      const labelElement = document.createElement("label");
+      labelElement.htmlFor = key;
+      labelElement.textContent = label;
+
+      const select = document.createElement("select");
+      select.id = key;
+
+      select.add(new Option("غير معروف / لم أجب", ""));
+      select.add(new Option("نعم", "true"));
+      select.add(new Option("لا", "false"));
+
+      row.append(labelElement, select);
+      container.appendChild(row);
+    }
+
+    const levelNames = {
+      EMERGENCY: "تحذير طارئ",
+      NEEDSINFO: "معلومات ناقصة",
+      URGENT: "عاجل وفق القواعد التجريبية",
+      CLINICAL_REVIEW: "مراجعة مختص",
+      ROUTINE: "روتيني وفق القواعد التجريبية، وليس إثباتًا للسلامة"
+    };
+
+    document
+      .getElementById("assessmentForm")
+      .addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const output = document.getElementById("result");
+        const button = document.getElementById("submitButton");
+
+        const question =
+          document.getElementById("question").value.trim();
+
+        if (!question) {
+          output.textContent = "يرجى كتابة السؤال.";
+          return;
+        }
+
+        const answers = {};
+
+        for (const [key] of fields) {
+          const value = document.getElementById(key).value;
+
+          answers[key] =
+            value === "" ? null : value === "true";
+        }
+
+        button.disabled = true;
+        output.textContent = "جارٍ تنفيذ التقييم التجريبي...";
+
+        try {
+          const response = await fetch("api/assess.php", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ question, answers })
+          });
+
+          const raw = await response.text();
+          let data;
+
+          try {
+            data = JSON.parse(raw);
+          } catch {
+            throw new Error(
+              "الخادم أعاد استجابة غير JSON. رمز HTTP: " +
+              response.status +
+              ". افحصي مسار api/assess.php واستجابته."
+            );
+          }
+
+          if (!response.ok) {
+            const detail = data.error || data.detail;
+
+            throw new Error(
+              typeof detail === "string"
+                ? detail
+                : JSON.stringify(detail || "فشل الطلب")
+            );
+          }
+
+          const triage = data.triage;
+          const reasons = triage.reasons.length
+            ? triage.reasons.join("، ")
+            : "لا توجد أسباب إضافية مدرجة.";
+
+          const labels = Object.fromEntries(fields);
+
+          const missing = triage.missing_fields
+            .map(key => labels[key] || key)
+            .join("، ");
+
+          output.textContent =
+            "المستوى: " +
+            (levelNames[triage.triage_level] || triage.triage_level) +
+            "\n\n" + triage.message +
+            "\n\nالأسباب: " + reasons +
+            (missing ? "\n\nالإجابات الناقصة: " + missing : "") +
+            "\n\nالعيادة المقترحة: " +
+            (data.clinic_suggestion || "لم يتم اقتراح عيادة") +
+            "\n\nالحجز التلقائي: غير مسموح في هذا النموذج الأولي.";
+
+        } catch (error) {
+          output.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+  </script>
+</body>
+</html>

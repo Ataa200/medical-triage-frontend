@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إدارة النظام (Management)</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="style2.css">
+    <style>
+        body {
+            background-color: #f7ede2;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .admin-header-title {
+            color: #d97736;
+            font-weight: bold;
+            border-right: 4px solid #d97736;
+            padding-right: 12px;
+            font-size: 1.8rem;
+        }
+        .management-card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 30px 20px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+            border: none;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+            height: 100%;
+        }
+        .management-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(217, 119, 54, 0.15);
+        }
+        .card-icon {
+            font-size: 2.8rem;
+            color: #d97736;
+            margin-bottom: 15px;
+        }
+        .card-title-custom {
+            color: #d97736;
+            font-weight: bold;
+            font-size: 1.25rem;
+            margin-bottom: 10px;
+        }
+        .card-desc {
+            color: #8c8c8c;
+            font-size: 0.9rem;
+            margin: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- التحقق من صلاحية الأدمن -->
+    <script>
+        if (localStorage.getItem('userRole') !== 'admin') {
+            window.location.href = 'index2.html';
+        }
+    </script>
+
+    <div class="container py-5" style="max-width: 1000px;">
+        <!-- الشريط العلوي وزر الخروج -->
+        <div class="d-flex justify-content-between align-items-center mb-5">
+            <h2 class="admin-header-title m-0">إدارة النظام (Management)</h2>
+            <button class="btn btn-outline-danger btn-sm rounded-pill px-3" onclick="logout()">تسجيل الخروج</button>
+        </div>
+
+        <!-- البطاقات الثلاث الرئيسية -->
+        <div class="row g-4 justify-content-center">
+            <!-- 1. إدارة الأطباء -->
+            <div class="col-md-4">
+                <div class="management-card" onclick="showSection('doctors')">
+                    <div class="card-icon"><i class="bi bi-person-badge"></i></div>
+                    <h5 class="card-title-custom">إدارة الأطباء</h5>
+                    <p class="card-desc">إضافة، تعديل، أو حذف بيانات الأطباء</p>
+                </div>
+            </div>
+
+            <!-- 2. إدارة المستخدمين -->
+            <div class="col-md-4">
+                <div class="management-card" onclick="showSection('users')">
+                    <div class="card-icon"><i class="bi bi-people"></i></div>
+                    <h5 class="card-title-custom">إدارة المستخدمين</h5>
+                    <p class="card-desc">إدارة حسابات المرضى والصلاحيات</p>
+                </div>
+            </div>
+
+            <!-- 3. إدارة المواعيد -->
+            <div class="col-md-4">
+                <div class="management-card" onclick="showSection('appointments')">
+                    <div class="card-icon"><i class="bi bi-calendar-check"></i></div>
+                    <h5 class="card-title-custom">إدارة المواعيد</h5>
+                    <p class="card-desc">مراقبة وتعديل الحجوزات الكلية</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- منطقة التفاعل لعرض البيانات -->
+        <div id="detailsSection" class="mt-5 d-none">
+            <div class="card p-4 shadow-sm border-0 rounded-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 id="sectionTitle" class="fw-bold text-dark m-0"></h4>
+                    <button class="btn btn-sm btn-secondary" onclick="hideSection()">إغلاق</button>
+                </div>
+                <div id="sectionContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة منبثقة (Modal) لإضافة طبيب -->
+    <div class="modal fade" id="addDoctorModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">إضافة طبيب جديد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="addDoctorForm" onsubmit="submitNewDoctor(event)">
+                        <div class="mb-3">
+                            <label class="form-label">اسم الطبيب</label>
+                            <input type="text" id="docName" class="form-control" required placeholder="مثال: د. محمد أحمد">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">البريد الإلكتروني</label>
+                            <input type="email" id="docEmail" class="form-control" required placeholder="doctor@hospital.com">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">كلمة المرور</label>
+                            <input type="password" id="docPassword" class="form-control" required placeholder="******">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">رقم التخصص (Specialty ID)</label>
+                            <input type="number" id="docSpecialtyId" class="form-control" required value="1" placeholder="مثال: 1 أو 2">
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold">حفظ وإضافة الطبيب</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة منبثقة (Modal) لإضافة أو تعديل مريض -->
+    <div class="modal fade" id="patientModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content rounded-4">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold" id="patientModalTitle">إضافة مريض جديد</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="patientForm" onsubmit="submitPatientForm(event)">
+                        <input type="hidden" id="patientEditId">
+                        <div class="mb-3">
+                            <label class="form-label">اسم المستخدم / الاسم الكامل</label>
+                            <input type="text" id="patientName" class="form-control" required placeholder="مثال: سارة المنصور">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">البريد الإلكتروني</label>
+                            <input type="email" id="patientEmail" class="form-control" required placeholder="patient@hospital.com">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">
+                                كلمة المرور <span id="patientPasswordHint" class="text-muted small">(مطلوبة عند الإضافة)</span>
+                            </label>
+                            <input type="password" id="patientPassword" class="form-control" minlength="6" placeholder="******">
+                        </div>
+                        <div id="patientModalError" class="text-danger small mb-3 d-none"></div>
+                        <button type="submit" id="submitPatientBtn" class="btn btn-primary w-100 fw-bold">حفظ</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="script2.js"></script>
+    <script>
+        let patientsListCache = [];
+
+        function escapeHtmlText(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getPatientId(user) {
+            return user?.user_id ?? user?.patient_id ?? user?.id;
+        }
+
+        function logout() {
+            localStorage.removeItem('userToken');
+            localStorage.removeItem('userRole');
+            localStorage.removeItem('userName');
+            localStorage.removeItem('userId');
+            window.location.href = 'index2.html';
+        }
+
+        async function fetchAdminWithFallback(urls, options = {}) {
+            let lastResponse = null;
+            for (const url of urls) {
+                const res = await fetch(url, options);
+                lastResponse = res;
+                if (res.status !== 404 && res.status !== 405) {
+                    return res;
+                }
+            }
+            return lastResponse;
+        }
+
+        async function showSection(type) {
+            const container = document.getElementById('detailsSection');
+            const title = document.getElementById('sectionTitle');
+            const content = document.getElementById('sectionContent');
+            const token = localStorage.getItem('userToken');
+
+            container.classList.remove('d-none');
+
+            if (type === 'doctors') {
+                title.innerText = 'قائمة الأطباء (إضافة / حذف)';
+                content.innerHTML = '<p class="text-muted">جاري تحميل البيانات...</p>';
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/admin/doctors`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    const data = await res.json();
+                    const list = Array.isArray(data) ? data : (data.doctors || []);
+                    
+                    let html = `
+                        <div class="text-end mb-3">
+                            <button class="btn btn-sm btn-primary" onclick="openAddDoctorModal()">+ إضافة طبيب</button>
+                        </div>
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>اسم الطبيب</th>
+                                    <th>التخصص</th>
+                                    <th>البريد الإلكتروني</th>
+                                    <th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+                    
+                    list.forEach(doc => {
+                        const docId = doc.doctor_id || doc.id;
+                        html += `
+                            <tr>
+                                <td>${escapeHtmlText(doc.name)}</td>
+                                <td>${escapeHtmlText(doc.specialty || 'عام')}</td>
+                                <td>${escapeHtmlText(doc.email || '-')}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteDoctor(${Number(docId)})">حذف</button>
+                                </td>
+                            </tr>`;
+                    });
+                    html += `</tbody></table>`;
+                    content.innerHTML = html;
+                } catch (e) {
+                    content.innerHTML = '<p class="text-danger">تعذر جلب الأطباء من السيرفر.</p>';
+                }
+
+            } else if (type === 'users') {
+                title.innerText = 'إدارة حسابات المرضى (إضافة / تعديل / حذف)';
+                content.innerHTML = '<p class="text-muted">جاري تحميل المستخدمين...</p>';
+                try {
+                    const res = await fetchAdminWithFallback(
+                        [
+                            `${API_BASE_URL}/api/admin/patients`,
+                            `${API_BASE_URL}/api/admin/users?role=patient`
+                        ],
+                        {
+                            headers: { 'Authorization': `Bearer ${token}` }
+                        }
+                    );
+                    const data = await res.json();
+                    if (!res.ok) {
+                        throw new Error(data.error || data.message || 'تعذر جلب المستخدمين من السيرفر.');
+                    }
+                    const list = Array.isArray(data) ? data : (data.patients || data.users || []);
+                    patientsListCache = list;
+
+                    let html = `
+                        <div class="text-end mb-3">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="openPatientModal()">+ إضافة مريض</button>
+                        </div>
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>اسم المستخدم</th>
+                                    <th>البريد الإلكتروني</th>
+                                    <th>الدور</th>
+                                    <th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+
+                    if (!list.length) {
+                        html += `<tr><td colspan="4" class="text-center text-muted">لا توجد حسابات مرضى مسجلة.</td></tr>`;
+                    } else {
+                        list.forEach(user => {
+                            const uid = getPatientId(user);
+                            html += `
+                                <tr>
+                                    <td>${escapeHtmlText(user.name || user.username || '-')}</td>
+                                    <td>${escapeHtmlText(user.email || '-')}</td>
+                                    <td><span class="badge bg-secondary">${escapeHtmlText(user.role || 'patient')}</span></td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="openPatientModal(${Number(uid)})">تعديل</button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deletePatient(${Number(uid)})">حذف</button>
+                                    </td>
+                                </tr>`;
+                        });
+                    }
+
+                    html += `</tbody></table>`;
+                    content.innerHTML = html;
+                } catch (e) {
+                    content.innerHTML = `<p class="text-danger">${escapeHtmlText(e.message || 'تعذر جلب المستخدمين من السيرفر.')}</p>`;
+                }
+
+            } else if (type === 'appointments') {
+                title.innerText = 'سجل الحجوزات والمواعيد الكلية';
+                content.innerHTML = '<p class="text-muted">جاري تحميل المواعيد...</p>';
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/admin/appointments`, {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    });
+                    const data = await res.json();
+                    const list = Array.isArray(data) ? data : (data.appointments || []);
+                    
+                    let html = `
+                        <table class="table align-middle">
+                            <thead>
+                                <tr>
+                                    <th>رقم الموعد</th>
+                                    <th>العيادة</th>
+                                    <th>اسم الطبيب</th>
+                                    <th>الحالة</th>
+                                    <th>الإجراءات</th>
+                                </tr>
+                            </thead>
+                            <tbody>`;
+                    
+                    list.forEach(app => {
+                        const appId = app.appointment_id || app.id;
+                        const clinicName =
+                            app.clinic_name ||
+                            app.clinic ||
+                            app.specialty_ar ||
+                            app.specialty_name ||
+                            app.specialty ||
+                            '—';
+                        const doctorName =
+                            app.doctor_name ||
+                            app.doctor?.name ||
+                            app.doctor ||
+                            '—';
+
+                        html += `
+                            <tr>
+                                <td>#${escapeHtmlText(appId || '-')}</td>
+                                <td>${escapeHtmlText(clinicName)}</td>
+                                <td>${escapeHtmlText(doctorName)}</td>
+                                <td><span class="badge bg-success">${escapeHtmlText(app.status || 'مؤكد')}</span></td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteAppointment(${Number(appId)})">إلغاء الموعد</button>
+                                </td>
+                            </tr>`;
+                    });
+                    html += `</tbody></table>`;
+                    content.innerHTML = html;
+                } catch (e) {
+                    content.innerHTML = '<p class="text-danger">تعذر جلب المواعيد من السيرفر.</p>';
+                }
+            }
+        }
+
+        function showModalElement(modalEl) {
+            if (window.bootstrap && bootstrap.Modal) {
+                const instance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                instance.show();
+            } else {
+                modalEl.style.display = 'block';
+                modalEl.classList.add('show');
+                document.body.classList.add('modal-open');
+            }
+        }
+
+        function hideModalElement(modalEl) {
+            if (window.bootstrap && bootstrap.Modal) {
+                const instance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                instance.hide();
+            } else {
+                modalEl.style.display = 'none';
+                modalEl.classList.remove('show');
+                document.body.classList.remove('modal-open');
+            }
+        }
+
+        function openPatientModal(patientId = null) {
+            const modalEl = document.getElementById('patientModal');
+            const titleEl = document.getElementById('patientModalTitle');
+            const idInput = document.getElementById('patientEditId');
+            const nameInput = document.getElementById('patientName');
+            const emailInput = document.getElementById('patientEmail');
+            const passInput = document.getElementById('patientPassword');
+            const hintEl = document.getElementById('patientPasswordHint');
+            const errorEl = document.getElementById('patientModalError');
+
+            errorEl.textContent = '';
+            errorEl.classList.add('d-none');
+            passInput.value = '';
+
+            if (patientId) {
+                const found = patientsListCache.find(u => Number(getPatientId(u)) === Number(patientId));
+                if (!found) return;
+                titleEl.textContent = 'تعديل بيانات المريض';
+                idInput.value = String(patientId);
+                nameInput.value = found.name || found.username || '';
+                emailInput.value = found.email || '';
+                passInput.required = false;
+                if (hintEl) hintEl.textContent = '(اتركيها فارغة للإبقاء على كلمة المرور الحالية)';
+            } else {
+                titleEl.textContent = 'إضافة مريض جديد';
+                idInput.value = '';
+                nameInput.value = '';
+                emailInput.value = '';
+                passInput.required = true;
+                if (hintEl) hintEl.textContent = '(مطلوبة عند الإضافة)';
+            }
+
+            showModalElement(modalEl);
+        }
+
+        async function submitPatientForm(event) {
+            event.preventDefault();
+            const token = localStorage.getItem('userToken');
+            const id = document.getElementById('patientEditId').value.trim();
+            const name = document.getElementById('patientName').value.trim();
+            const email = document.getElementById('patientEmail').value.trim();
+            const password = document.getElementById('patientPassword').value;
+            const errorEl = document.getElementById('patientModalError');
+            const submitBtn = document.getElementById('submitPatientBtn');
+
+            if (!name || !email) return;
+            if (!id && !password) {
+                errorEl.textContent = 'يرجى إدخال كلمة المرور للمريض الجديد.';
+                errorEl.classList.remove('d-none');
+                return;
+            }
+
+            const payload = {
+                name,
+                username: name,
+                email,
+                role: 'patient'
+            };
+            if (password) {
+                payload.password = password;
+            }
+
+            const targetUrls = id
+                ? [
+                    `${API_BASE_URL}/api/admin/patients/${encodeURIComponent(id)}`,
+                    `${API_BASE_URL}/api/admin/users/${encodeURIComponent(id)}`
+                  ]
+                : [
+                    `${API_BASE_URL}/api/admin/patients`,
+                    `${API_BASE_URL}/api/admin/users`
+                  ];
+
+            submitBtn.disabled = true;
+            try {
+                const res = await fetchAdminWithFallback(targetUrls, {
+                    method: id ? 'PUT' : 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.error || data.message || `فشل حفظ بيانات المريض (HTTP ${res.status})`);
+                }
+
+                hideModalElement(document.getElementById('patientModal'));
+                document.getElementById('patientForm').reset();
+                await showSection('users');
+            } catch (e) {
+                errorEl.textContent = e.message || 'حدث خطأ أثناء حفظ بيانات المريض.';
+                errorEl.classList.remove('d-none');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        async function deletePatient(patientId) {
+            if (!patientId || !confirm('هل أنت متأكد من حذف حساب هذا المريض؟')) return;
+            const token = localStorage.getItem('userToken');
+            try {
+                const res = await fetchAdminWithFallback(
+                    [
+                        `${API_BASE_URL}/api/admin/patients/${encodeURIComponent(patientId)}`,
+                        `${API_BASE_URL}/api/admin/users/${encodeURIComponent(patientId)}`
+                    ],
+                    {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }
+                );
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.error || data.message || 'فشل حذف المريض');
+                }
+                await showSection('users');
+            } catch (e) {
+                alert(e.message || 'حدث خطأ أثناء حذف المريض.');
+            }
+        }
+
+        // دالة لفتح نافذة الإضافة برمجياً بشكل مباشر
+        function openAddDoctorModal() {
+            showModalElement(document.getElementById('addDoctorModal'));
+        }
+
+        async function submitNewDoctor(event) {
+            event.preventDefault();
+            const token = localStorage.getItem('userToken');
+            
+            const name = document.getElementById('docName').value;
+            const email = document.getElementById('docEmail').value;
+            const password = document.getElementById('docPassword').value;
+            const specialtyId = document.getElementById('docSpecialtyId').value;
+
+            const payload = {
+                name: name,
+                username: name,
+                email: email,
+                password: password,
+                specialty_id: parseInt(specialtyId),
+                specialty: "General",
+                role: 'doctor'
+            };
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/admin/doctors`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}` 
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+
+                if (res.ok) {
+                    alert('تمت إضافة الطبيب بنجاح!');
+                    hideModalElement(document.getElementById('addDoctorModal'));
+                    document.getElementById('addDoctorForm').reset();
+                    showSection('doctors');
+                } else {
+                    console.error('Server Validation Error Details:', data);
+                    let errorDetails = '';
+                    if (data.errors) {
+                        errorDetails = typeof data.errors === 'object' ? JSON.stringify(data.errors) : data.errors;
+                    } else if (data.details) {
+                        errorDetails = typeof data.details === 'object' ? JSON.stringify(data.details) : data.details;
+                    } else {
+                        errorDetails = data.message || data.error || JSON.stringify(data);
+                    }
+                    alert('خطأ في التحقق من السيرفر:\n' + errorDetails);
+                }
+            } catch (e) {
+                console.error(e);
+                alert('حدث خطأ أثناء الاتصال بالسيرفر.');
+            }
+        }
+
+        async function deleteDoctor(doctorId) {
+            if (!confirm('هل أنت متأكد من حذف هذا الطبيب؟')) return;
+            const token = localStorage.getItem('userToken');
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/admin/doctors/${doctorId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    alert('تم حذف الطبيب بنجاح');
+                    showSection('doctors');
+                } else {
+                    const err = await res.json();
+                    alert(err.message || 'فشل عملية الحذف');
+                }
+            } catch (e) {
+                alert('حدث خطأ أثناء الاتصال بالسيرفر.');
+            }
+        }
+
+        async function deleteAppointment(appointmentId) {
+            if (!confirm('هل أنت متأكد من إلغاء هذا الموعد؟')) return;
+            const token = localStorage.getItem('userToken');
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/admin/appointments/${appointmentId}`, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    alert('تم إلغاء الموعد بنجاح');
+                    showSection('appointments');
+                } else {
+                    const err = await res.json();
+                    alert(err.message || 'فشل عملية إلغاء الموعد');
+                }
+            } catch (e) {
+                alert('حدث خطأ أثناء الاتصال بالسيرفر.');
+            }
+        }
+
+        function hideSection() {
+            document.getElementById('detailsSection').classList.add('d-none');
+        }
+    </script>
+</body>
+</html>

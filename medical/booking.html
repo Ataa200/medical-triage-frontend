@@ -1,0 +1,779 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منصة الرعاية الطبية — حجز موعد واختيار الطبيب</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="style2.css">
+    <style>
+        body {
+            background-color: #f4f7fb;
+        }
+        .booking-shell {
+            max-width: 1050px;
+            margin: 2rem auto;
+            padding-bottom: 3rem;
+        }
+        .section-card {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+            margin-bottom: 1.5rem;
+        }
+        .doctor-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1rem;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            height: 100%;
+        }
+        .doctor-card:hover {
+            border-color: #0d6efd;
+            background-color: #f8fbff;
+        }
+        .doctor-card.selected {
+            border-color: #0d6efd;
+            background-color: #eef5ff;
+            box-shadow: 0 0 0 2px rgba(13, 110, 253, 0.2);
+        }
+        .slot-btn {
+            min-width: 170px;
+        }
+        .slot-btn.active {
+            background-color: #0d6efd;
+            color: #fff;
+            border-color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+    <main class="container booking-shell">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div>
+                <h1 class="h3 fw-bold mb-1">حجز موعد طبي</h1>
+                <p class="text-muted mb-0">اختر الطبيب أولًا ثم حدد الموعد المناسب وأكّد الحجز</p>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="index2.html?view=patient_dashboard" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="bi bi-arrow-right me-1"></i> العودة لتحليل الأعراض
+                </a>
+                <button type="button" id="logoutBookingBtn" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                    <i class="bi bi-box-arrow-right me-1"></i> تسجيل الخروج
+                </button>
+            </div>
+        </div>
+
+        <div id="globalAlert" class="alert d-none" role="alert"></div>
+        <div id="sameDayNotice" class="alert alert-warning d-none" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>حالة عاجلة (URGENT):</strong> يجب حجز موعد في <strong>نفس اليوم (<span id="sameDayDateText"></span>)</strong> فقط.
+        </div>
+
+        <!-- ملخص التقييم القادم من صفحة الأعراض -->
+        <section class="section-card" aria-labelledby="triageSummaryHeading">
+            <h2 id="triageSummaryHeading" class="h5 fw-bold mb-3">
+                <i class="bi bi-clipboard2-pulse text-primary me-2"></i>ملخص التقييم والعيادة المقترحة
+            </h2>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="p-3 rounded bg-light border">
+                        <span class="small text-muted d-block">العيادة / التخصص المقترح</span>
+                        <strong id="summaryClinic" class="fs-6 text-dark">—</strong>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded bg-light border">
+                        <span class="small text-muted d-block">درجة الاستعجال (Triage)</span>
+                        <strong id="summaryTriage" class="fs-6 text-dark">—</strong>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-3 rounded bg-light border">
+                        <span class="small text-muted d-block">رقم سجل الأعراض</span>
+                        <strong id="summarySymptomId" class="fs-6 text-dark">—</strong>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- الخطوة 1: اختيار الطبيب -->
+        <section class="section-card" aria-labelledby="doctorsHeading">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 id="doctorsHeading" class="h5 fw-bold mb-0">
+                    <i class="bi bi-person-badge text-primary me-2"></i>1. اختيار الطبيب
+                </h2>
+                <div class="d-flex align-items-center gap-2">
+                    <label for="specialtyFilter" class="form-label mb-0 small text-muted">التخصص:</label>
+                    <select id="specialtyFilter" class="form-select form-select-sm" style="width: auto; min-width: 190px;">
+                        <option value="">كل التخصصات</option>
+                    </select>
+                </div>
+            </div>
+
+            <p id="doctorsStatus" class="small text-muted mb-3">جاري تحميل قائمة الأطباء...</p>
+            <div id="doctorsGrid" class="row g-3"></div>
+        </section>
+
+        <!-- الخطوة 2: اختيار الموعد وتأكيد الحجز -->
+        <section id="slotsSection" class="section-card d-none" aria-labelledby="slotsHeading">
+            <h2 id="slotsHeading" class="h5 fw-bold mb-2">
+                <i class="bi bi-calendar-check text-primary me-2"></i>2. اختيار الموعد وتأكيد الحجز
+            </h2>
+            <p id="selectedDoctorInfo" class="text-muted small mb-2"></p>
+
+            <div class="d-flex flex-wrap gap-3 small mb-3">
+                <span><span class="badge bg-outline-primary border border-primary text-primary">متاح</span> يمكن حجزه</span>
+                <span><span class="badge bg-danger">محجوز</span> تم حجزه مسبقًا</span>
+                <span><span class="badge bg-secondary">سابق / خارج اليوم</span> غير متاح للحجز</span>
+            </div>
+
+            <p id="slotsStatus" class="small text-muted mb-3">اختر طبيبًا لعرض مواعيده.</p>
+            <div id="slotsContainer" class="d-flex flex-wrap gap-2 mb-4"></div>
+
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 border-top">
+                <div id="selectedSlotSummary" class="small text-muted">
+                    لم يتم اختيار موعد بعد.
+                </div>
+                <button type="button" id="confirmBookingBtn" class="btn btn-primary fw-bold px-4" disabled>
+                    <i class="bi bi-check2-circle me-1"></i> تأكيد حجز الموعد
+                </button>
+            </div>
+            <p id="bookingResultStatus" class="small mt-3 mb-0"></p>
+        </section>
+
+        <!-- مواعيد المريض -->
+        <section class="section-card" aria-labelledby="myAppointmentsHeading">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 id="myAppointmentsHeading" class="h5 fw-bold mb-0">
+                    <i class="bi bi-clock-history text-primary me-2"></i>مواعيدي المسجلة
+                </h2>
+                <button type="button" id="refreshAppointmentsBtn" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-arrow-clockwise me-1"></i> تحديث
+                </button>
+            </div>
+            <div id="myAppointmentsContainer" class="table-responsive">
+                <p class="text-muted small mb-0">جاري تحميل المواعيد...</p>
+            </div>
+        </section>
+
+        <!-- سجل الأعراض والمراجعات السابقة + الأمراض المزمنة والحساسية -->
+        <section class="section-card" aria-labelledby="historyHeading">
+            <h2 id="historyHeading" class="h5 fw-bold mb-3">
+                <i class="bi bi-journal-medical text-primary me-2"></i>السجل الطبي والأمراض المزمنة والحساسية
+            </h2>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="p-3 rounded border bg-light h-100">
+                        <div class="fw-bold small text-danger mb-1">
+                            <i class="bi bi-heart-pulse me-1"></i>الأمراض المزمنة
+                        </div>
+                        <div id="chronicDisplay" class="small text-dark">لا توجد أمراض مزمنة مسجلة</div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 rounded border bg-light h-100">
+                        <div class="fw-bold small text-warning-emphasis mb-1">
+                            <i class="bi bi-exclamation-triangle me-1"></i>الحساسية (أدوية / أطعمة / أخرى)
+                        </div>
+                        <div id="allergiesDisplay" class="small text-dark">لا توجد حساسية مسجلة</div>
+                    </div>
+                </div>
+            </div>
+
+            <form id="medicalProfileForm" class="row g-2 align-items-end mb-4">
+                <div class="col-md-5">
+                    <label for="chronicInput" class="form-label small mb-1">تحديث الأمراض المزمنة</label>
+                    <input type="text" id="chronicInput" class="form-control form-control-sm" placeholder="مثال: السكري، ضغط الدم">
+                </div>
+                <div class="col-md-5">
+                    <label for="allergiesInput" class="form-label small mb-1">تحديث الحساسية</label>
+                    <input type="text" id="allergiesInput" class="form-control form-control-sm" placeholder="مثال: البنسلين، الفول السوداني">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="bi bi-check2 me-1"></i> حفظ السجل
+                    </button>
+                </div>
+            </form>
+
+            <h3 class="h6 fw-bold mb-2 text-muted">سجل الأعراض والمراجعات السابقة</h3>
+            <div id="patientHistoryContainer" class="table-responsive">
+                <p class="text-muted small mb-0">جاري تحميل السجل...</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const API_BASE_URL = 'https://medical-triage-backend-v0sy.onrender.com';
+
+        let allDoctors = [];
+        let selectedDoctorId = null;
+        let selectedSlotId = null;
+        let bookingContext = {
+            symptom_id: null,
+            specialty_id: null,
+            clinic: '',
+            triage_level: '',
+            same_day: false,
+            patient_id: null
+        };
+
+        function $(id) {
+            return document.getElementById(id);
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getTodayLocalDateStr() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function isSameDayRequired() {
+            return (
+                String(bookingContext.triage_level || '').trim().toUpperCase() === 'URGENT' ||
+                Boolean(bookingContext.same_day)
+            );
+        }
+
+        function safeGetStorage(storage, key) {
+            try {
+                return storage ? storage.getItem(key) : null;
+            } catch {
+                return null;
+            }
+        }
+
+        function safeRemoveStorage(storage, key) {
+            try {
+                if (storage) storage.removeItem(key);
+            } catch {
+                // تجاهل منع التخزين في المتصفح
+            }
+        }
+
+        function getToken() {
+            return (
+                safeGetStorage(window.localStorage, 'userToken') ||
+                safeGetStorage(window.localStorage, 'token') ||
+                safeGetStorage(window.sessionStorage, 'userToken') ||
+                safeGetStorage(window.sessionStorage, 'token') ||
+                ''
+            ).trim();
+        }
+
+        function showAlert(message, type = 'danger') {
+            const el = $('globalAlert');
+            if (!el) return;
+            el.className = `alert alert-${type}`;
+            el.textContent = message;
+            el.classList.remove('d-none');
+        }
+
+        function hideAlert() {
+            const el = $('globalAlert');
+            if (el) el.classList.add('d-none');
+        }
+
+        async function apiRequest(path, options = {}) {
+            const token = getToken();
+            if (!token) {
+                throw new Error('يلزم تسجيل الدخول بحساب المريض أولًا.');
+            }
+
+            const response = await fetch(`${API_BASE_URL}${path}`, {
+                ...options,
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    ...(options.headers || {})
+                }
+            });
+
+            const text = await response.text();
+            let data = {};
+            try {
+                data = text ? JSON.parse(text) : {};
+            } catch {
+                throw new Error(`استجابة غير صالحة من الخادم (HTTP ${response.status}).`);
+            }
+
+            if (!response.ok) {
+                throw new Error(data.error || data.message || `فشل الطلب (HTTP ${response.status}).`);
+            }
+
+            return data;
+        }
+
+        function loadBookingContext() {
+            let stored = {};
+            try {
+                const raw = safeGetStorage(window.sessionStorage, 'pendingBookingContext');
+                if (raw) stored = JSON.parse(raw) || {};
+            } catch {
+                stored = {};
+            }
+
+            const params = new URLSearchParams(window.location.search);
+
+            const symptomRaw = params.get('symptom_id') ?? stored.symptom_id;
+            const specialtyRaw = params.get('specialty_id') ?? stored.specialty_id;
+            const clinicRaw = params.get('clinic') ?? stored.clinic ?? '';
+            const triageRaw = params.get('triage_level') ?? stored.triage_level ?? '';
+            const sameDayParam = params.get('same_day');
+            const patientRaw = params.get('patient_id') ?? stored.user_id ?? safeGetStorage(window.localStorage, 'userId');
+
+            const normalizedTriage = String(triageRaw || '').trim().toUpperCase();
+
+            bookingContext = {
+                symptom_id: symptomRaw && Number(symptomRaw) > 0 ? Number(symptomRaw) : null,
+                specialty_id: specialtyRaw && Number(specialtyRaw) > 0 ? Number(specialtyRaw) : null,
+                clinic: String(clinicRaw || '').trim(),
+                triage_level: normalizedTriage,
+                same_day: sameDayParam === '1' || normalizedTriage === 'URGENT',
+                patient_id: patientRaw || null
+            };
+
+            $('summaryClinic').textContent =
+                bookingContext.clinic ||
+                (bookingContext.specialty_id ? `تخصص رقم #${bookingContext.specialty_id}` : 'غير محدد');
+            $('summaryTriage').textContent = bookingContext.triage_level
+                ? (isSameDayRequired() ? `${bookingContext.triage_level} (حجز في نفس اليوم)` : bookingContext.triage_level)
+                : 'غير محدد';
+            $('summarySymptomId').textContent = bookingContext.symptom_id ? `#${bookingContext.symptom_id}` : 'غير مرتبط';
+
+            if (isSameDayRequired()) {
+                $('sameDayDateText').textContent = getTodayLocalDateStr();
+                $('sameDayNotice').classList.remove('d-none');
+            } else {
+                $('sameDayNotice').classList.add('d-none');
+            }
+        }
+
+        async function loadSpecialties() {
+            try {
+                const data = await apiRequest('/api/specialties', { method: 'GET' });
+                const list = Array.isArray(data.specialties) ? data.specialties : [];
+                const select = $('specialtyFilter');
+
+                list.forEach(sp => {
+                    const opt = document.createElement('option');
+                    opt.value = String(sp.specialty_id);
+                    opt.textContent = sp.name_ar || sp.name;
+                    select.appendChild(opt);
+                });
+
+                if (bookingContext.specialty_id) {
+                    const hasMatch = list.some(s => Number(s.specialty_id) === Number(bookingContext.specialty_id));
+                    if (hasMatch) {
+                        select.value = String(bookingContext.specialty_id);
+                    }
+                }
+            } catch {
+                // نتابع عرض الأطباء حتى لو فشل جلب التخصصات
+            }
+        }
+
+        function renderDoctors(doctors) {
+            const grid = $('doctorsGrid');
+            grid.replaceChildren();
+
+            if (!doctors.length) {
+                $('doctorsStatus').textContent = 'لا يوجد أطباء ضمن التخصص المحدد.';
+                return;
+            }
+
+            $('doctorsStatus').textContent = `تم العثور على ${doctors.length} طبيب. اضغط على بطاقة الطبيب لعرض مواعيده.`;
+
+            doctors.forEach(doc => {
+                const col = document.createElement('div');
+                col.className = 'col-md-6 col-lg-4';
+
+                const card = document.createElement('div');
+                card.className = `doctor-card ${Number(selectedDoctorId) === Number(doc.doctor_id) ? 'selected' : ''}`;
+                card.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <h3 class="h6 fw-bold mb-0">${escapeHtml(doc.name)}</h3>
+                        <span class="badge bg-warning text-dark">
+                            <i class="bi bi-star-fill me-1"></i>${escapeHtml(doc.rating ?? '—')}
+                        </span>
+                    </div>
+                    <p class="small text-primary fw-semibold mb-1">${escapeHtml(doc.specialty_ar || doc.specialty || '')}</p>
+                    <p class="small text-muted mb-2">
+                        <i class="bi bi-geo-alt me-1"></i>${escapeHtml(doc.clinic_name || 'العيادة الطبية')}
+                        ${doc.clinic_location ? ` — ${escapeHtml(doc.clinic_location)}` : ''}
+                    </p>
+                    <span class="badge ${Number(doc.available_slots) > 0 ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary'}">
+                        مواعيد متاحة: ${Number(doc.available_slots || 0)}
+                    </span>
+                `;
+
+                card.addEventListener('click', () => selectDoctor(doc));
+                col.appendChild(card);
+                grid.appendChild(col);
+            });
+        }
+
+        async function loadDoctors() {
+            $('doctorsStatus').className = 'small text-muted mb-3';
+            $('doctorsStatus').textContent = 'جاري تحميل قائمة الأطباء...';
+            const specialtyId = $('specialtyFilter').value;
+            const query = specialtyId ? `?specialty=${encodeURIComponent(specialtyId)}` : '';
+
+            try {
+                const data = await apiRequest(`/api/doctors${query}`, { method: 'GET' });
+                allDoctors = Array.isArray(data.doctors) ? data.doctors : [];
+                renderDoctors(allDoctors);
+            } catch (err) {
+                $('doctorsStatus').className = 'small text-danger mb-3';
+                $('doctorsStatus').textContent = err.message;
+            }
+        }
+
+        function parseSlotDateTime(slotDate, startTime) {
+            const dt = new Date(`${slotDate}T${startTime}`);
+            return Number.isNaN(dt.getTime()) ? null : dt;
+        }
+
+        async function selectDoctor(doc) {
+            selectedDoctorId = doc.doctor_id;
+            selectedSlotId = null;
+            updateSelectedSlotUI(null);
+            renderDoctors(allDoctors);
+
+            $('slotsSection').classList.remove('d-none');
+            $('selectedDoctorInfo').textContent =
+                `الطبيب المختار: ${doc.name} (${doc.specialty_ar || doc.specialty || ''}) — ${doc.clinic_name || ''}`;
+            $('slotsStatus').className = 'small text-muted mb-3';
+            $('slotsStatus').textContent = 'جاري تحميل مواعيد الطبيب...';
+            $('slotsContainer').replaceChildren();
+
+            try {
+                const data = await apiRequest(`/api/slots/doctor/${encodeURIComponent(doc.doctor_id)}`, { method: 'GET' });
+                const slots = Array.isArray(data.slots) ? data.slots : [];
+
+                if (!slots.length) {
+                    $('slotsStatus').textContent =
+                        'لا توجد مواعيد مسجلة حاليًا لهذا الطبيب في جدول المواعيد (availability).';
+                    return;
+                }
+
+                const now = new Date();
+                const todayStr = getTodayLocalDateStr();
+                const sameDayOnly = isSameDayRequired();
+
+                const availableCount = slots.filter(s => {
+                    const slotDateStr = String(s.slot_date || '').slice(0, 10);
+                    const dt = parseSlotDateTime(slotDateStr, String(s.start_time || '00:00:00'));
+                    const matchesSameDay = !sameDayOnly || slotDateStr === todayStr;
+                    return s.status === 'available' && (!dt || dt > now) && matchesSameDay;
+                }).length;
+
+                $('slotsStatus').textContent = sameDayOnly
+                    ? `الحالة عاجلة: يُسمح بحجز مواعيد اليوم (${todayStr}) فقط. المتاح اليوم: ${availableCount}.`
+                    : `إجمالي المواعيد المعروضة: ${slots.length} (متاح للحجز: ${availableCount}).`;
+
+                slots.forEach(slot => {
+                    const slotDateStr = String(slot.slot_date || '').slice(0, 10);
+                    const startShort = String(slot.start_time || '').slice(0, 5);
+                    const endShort = String(slot.end_time || '').slice(0, 5);
+                    const slotDt = parseSlotDateTime(slotDateStr, String(slot.start_time || '00:00:00'));
+                    const isPast = slotDt ? slotDt <= now : false;
+                    const isBooked = slot.status === 'booked';
+                    const isNotSameDay = sameDayOnly && slotDateStr !== todayStr;
+                    const isAvailable = slot.status === 'available' && !isPast && !isNotSameDay;
+
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+
+                    if (isAvailable) {
+                        btn.className = 'btn btn-outline-primary slot-btn text-start';
+                        btn.innerHTML = `
+                            <div class="fw-bold small"><i class="bi bi-calendar3 me-1"></i>${escapeHtml(slotDateStr)}</div>
+                            <div class="small">${escapeHtml(startShort)} - ${escapeHtml(endShort)}</div>
+                            <span class="badge bg-success mt-1">متاح</span>
+                        `;
+                        btn.addEventListener('click', () => {
+                            document.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('active'));
+                            btn.classList.add('active');
+                            selectedSlotId = slot.slot_id;
+                            updateSelectedSlotUI(slot);
+                        });
+                    } else if (isBooked) {
+                        btn.className = 'btn btn-outline-danger slot-btn text-start';
+                        btn.disabled = true;
+                        btn.innerHTML = `
+                            <div class="fw-bold small"><i class="bi bi-calendar-x me-1"></i>${escapeHtml(slotDateStr)}</div>
+                            <div class="small">${escapeHtml(startShort)} - ${escapeHtml(endShort)}</div>
+                            <span class="badge bg-danger mt-1">محجوز</span>
+                        `;
+                    } else {
+                        const disabledLabel = isNotSameDay
+                            ? 'خارج نفس اليوم'
+                            : (isPast ? 'سابق' : escapeHtml(String(slot.status || 'غير متاح')));
+                        btn.className = 'btn btn-outline-secondary slot-btn text-start';
+                        btn.disabled = true;
+                        btn.innerHTML = `
+                            <div class="fw-bold small"><i class="bi bi-clock-history me-1"></i>${escapeHtml(slotDateStr)}</div>
+                            <div class="small">${escapeHtml(startShort)} - ${escapeHtml(endShort)}</div>
+                            <span class="badge bg-secondary mt-1">${disabledLabel}</span>
+                        `;
+                    }
+
+                    $('slotsContainer').appendChild(btn);
+                });
+            } catch (err) {
+                $('slotsStatus').className = 'small text-danger mb-3';
+                $('slotsStatus').textContent = err.message;
+            }
+        }
+
+        function updateSelectedSlotUI(slot) {
+            const btn = $('confirmBookingBtn');
+            const summary = $('selectedSlotSummary');
+            $('bookingResultStatus').textContent = '';
+
+            if (!slot) {
+                btn.disabled = true;
+                summary.textContent = 'لم يتم اختيار موعد بعد.';
+                return;
+            }
+
+            const slotDateStr = String(slot.slot_date || '').slice(0, 10);
+            const startShort = String(slot.start_time || '').slice(0, 5);
+            const endShort = String(slot.end_time || '').slice(0, 5);
+            summary.innerHTML = `الموعد المختار: <strong>${escapeHtml(slotDateStr)}</strong> من <strong>${escapeHtml(startShort)}</strong> إلى <strong>${escapeHtml(endShort)}</strong>`;
+            btn.disabled = false;
+        }
+
+        async function confirmBooking() {
+            if (!selectedDoctorId || !selectedSlotId) return;
+
+            const btn = $('confirmBookingBtn');
+            btn.disabled = true;
+            $('bookingResultStatus').className = 'small mt-3 mb-0 text-muted';
+            $('bookingResultStatus').textContent = 'جاري تأكيد الحجز...';
+
+            const payload = {
+                slot_id: Number(selectedSlotId),
+                doctor_id: Number(selectedDoctorId)
+            };
+            if (bookingContext.symptom_id) {
+                payload.symptom_id = Number(bookingContext.symptom_id);
+            }
+
+            try {
+                const data = await apiRequest('/api/appointments', {
+                    method: 'POST',
+                    body: JSON.stringify(payload)
+                });
+
+                $('bookingResultStatus').className = 'small mt-3 mb-0 text-success fw-bold';
+                $('bookingResultStatus').textContent =
+                    `تم تأكيد الموعد بنجاح (رقم الموعد: #${data.appointment?.appointment_id ?? '—'}).`;
+
+                safeRemoveStorage(window.sessionStorage, 'pendingBookingContext');
+                await loadDoctors();
+                await loadMyAppointments();
+                await loadPatientHistory();
+
+                const doc = allDoctors.find(d => Number(d.doctor_id) === Number(selectedDoctorId));
+                if (doc) {
+                    await selectDoctor(doc);
+                }
+            } catch (err) {
+                $('bookingResultStatus').className = 'small mt-3 mb-0 text-danger fw-bold';
+                $('bookingResultStatus').textContent = err.message;
+                btn.disabled = false;
+            }
+        }
+
+        async function loadMyAppointments() {
+            const container = $('myAppointmentsContainer');
+            try {
+                const data = await apiRequest('/api/appointments', { method: 'GET' });
+                const rows = Array.isArray(data.appointments) ? data.appointments : [];
+
+                if (!rows.length) {
+                    container.innerHTML = '<p class="text-muted small mb-0">لا توجد مواعيد مسجلة حتى الآن.</p>';
+                    return;
+                }
+
+                const tableRows = rows.map(r => {
+                    const startShort = String(r.start_time || '').slice(0, 5);
+                    const badgeClass =
+                        r.status === 'confirmed' ? 'bg-success' :
+                        r.status === 'cancelled' ? 'bg-secondary' : 'bg-info text-dark';
+
+                    const cancelBtn = r.status === 'confirmed'
+                        ? `<button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelAppointment(${Number(r.appointment_id)})">إلغاء</button>`
+                        : '—';
+
+                    return `
+                        <tr>
+                            <td>#${escapeHtml(r.appointment_id)}</td>
+                            <td>${escapeHtml(r.doctor_name || '')}</td>
+                            <td>${escapeHtml(r.specialty_ar || r.specialty || '')}</td>
+                            <td>${escapeHtml(String(r.appointment_date || ''))} ${escapeHtml(startShort)}</td>
+                            <td><span class="badge ${badgeClass}">${escapeHtml(String(r.status || ''))}</span></td>
+                            <td>${cancelBtn}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                container.innerHTML = `
+                    <table class="table table-bordered table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>الرقم</th>
+                                <th>الطبيب</th>
+                                <th>التخصص</th>
+                                <th>التاريخ والوقت</th>
+                                <th>الحالة</th>
+                                <th>إجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
+                `;
+            } catch (err) {
+                container.innerHTML = `<p class="text-danger small mb-0">${escapeHtml(err.message)}</p>`;
+            }
+        }
+
+        async function cancelAppointment(appointmentId) {
+            try {
+                await apiRequest(`/api/appointments/${encodeURIComponent(appointmentId)}/cancel`, {
+                    method: 'PUT'
+                });
+                await loadMyAppointments();
+                await loadDoctors();
+                const doc = allDoctors.find(d => Number(d.doctor_id) === Number(selectedDoctorId));
+                if (doc) await selectDoctor(doc);
+            } catch (err) {
+                showAlert(err.message, 'danger');
+            }
+        }
+
+        function renderMedicalProfile(chronic, allergies) {
+            const cText = String(chronic || '').trim();
+            const aText = String(allergies || '').trim();
+
+            $('chronicDisplay').textContent = cText || 'لا توجد أمراض مزمنة مسجلة';
+            $('allergiesDisplay').textContent = aText || 'لا توجد حساسية مسجلة';
+            $('chronicInput').value = cText;
+            $('allergiesInput').value = aText;
+        }
+
+        async function saveMedicalProfile(e) {
+            e.preventDefault();
+            try {
+                const data = await apiRequest('/api/patient/medical-profile', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        chronic_diseases: $('chronicInput').value,
+                        allergies: $('allergiesInput').value
+                    })
+                });
+                renderMedicalProfile(data.chronic_diseases, data.allergies);
+                showAlert('تم تحديث سجل الأمراض المزمنة والحساسية بنجاح.', 'success');
+            } catch (err) {
+                showAlert(err.message, 'danger');
+            }
+        }
+
+        async function loadPatientHistory() {
+            const container = $('patientHistoryContainer');
+            try {
+                const data = await apiRequest('/api/patient/history', { method: 'GET' });
+                renderMedicalProfile(data.chronic_diseases, data.allergies);
+
+                const rows = Array.isArray(data.history) ? data.history : [];
+
+                if (!rows.length) {
+                    container.innerHTML = '<p class="text-muted small mb-0">لا توجد سجلات مراجعات سابقة.</p>';
+                    return;
+                }
+
+                const items = rows.slice(0, 15).map(r => `
+                    <tr>
+                        <td>${escapeHtml(String(r.appointment_date || ''))} ${escapeHtml(String(r.time || '').slice(0, 5))}</td>
+                        <td>${escapeHtml(r.doctor_name || '')}</td>
+                        <td>${escapeHtml(r.specialty_name || '')}</td>
+                        <td>${escapeHtml(r.symptom_text || '—')}</td>
+                        <td>${escapeHtml(r.triage_level || '—')}</td>
+                        <td>${escapeHtml(String(r.status || ''))}</td>
+                    </tr>
+                `).join('');
+
+                container.innerHTML = `
+                    <table class="table table-sm table-striped align-middle mb-0 small">
+                        <thead class="table-light">
+                            <tr>
+                                <th>التاريخ</th>
+                                <th>الطبيب</th>
+                                <th>التخصص</th>
+                                <th>الأعراض</th>
+                                <th>الاستعجال</th>
+                                <th>الحالة</th>
+                            </tr>
+                        </thead>
+                        <tbody>${items}</tbody>
+                    </table>
+                `;
+            } catch (err) {
+                container.innerHTML = `<p class="text-danger small mb-0">${escapeHtml(err.message || 'السجل غير متاح حاليًا.')}</p>`;
+            }
+        }
+
+        function logout() {
+            ['userToken', 'token', 'userRole', 'userName', 'userClinic', 'userId'].forEach(k => {
+                safeRemoveStorage(window.localStorage, k);
+                safeRemoveStorage(window.sessionStorage, k);
+            });
+            safeRemoveStorage(window.sessionStorage, 'pendingBookingContext');
+            window.location.href = 'index2.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            hideAlert();
+            loadBookingContext();
+
+            if (!getToken()) {
+                showAlert('يلزم تسجيل الدخول بحساب المريض أولًا للوصول إلى صفحة الحجز.', 'warning');
+                $('doctorsStatus').textContent = 'يرجى تسجيل الدخول من صفحة البداية.';
+                $('myAppointmentsContainer').innerHTML = '<p class="text-muted small mb-0">غير مسجل الدخول.</p>';
+                $('patientHistoryContainer').innerHTML = '<p class="text-muted small mb-0">غير مسجل الدخول.</p>';
+                return;
+            }
+
+            $('specialtyFilter').addEventListener('change', loadDoctors);
+            $('confirmBookingBtn').addEventListener('click', confirmBooking);
+            $('refreshAppointmentsBtn').addEventListener('click', loadMyAppointments);
+            $('medicalProfileForm').addEventListener('submit', saveMedicalProfile);
+            $('logoutBookingBtn').addEventListener('click', logout);
+
+            await loadSpecialties();
+            await loadDoctors();
+            await loadMyAppointments();
+            await loadPatientHistory();
+        });
+    </script>
+</body>
+</html>
